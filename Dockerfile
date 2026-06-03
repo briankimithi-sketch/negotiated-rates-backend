@@ -1,10 +1,9 @@
-ARG VERSION=0.0.1-SNAPSHOT
 FROM openjdk:17
-LABEL MAINTAINER "samuel.waithaka@abcthebank.com"
 
 WORKDIR /app
 
-COPY target/negotiatedrates-0.0.1-SNAPSHOT.jar ./
+COPY target/*.jar app.jar
 
 EXPOSE 8090
-ENTRYPOINT ["java", "-jar", "./negotiatedrates-0.0.1-SNAPSHOT.jar"]
+
+ENTRYPOINT ["java", "-jar", "app.jar"]
