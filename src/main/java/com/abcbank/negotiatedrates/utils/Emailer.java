@@ -1,18 +1,18 @@
 package com.abcbank.negotiatedrates.utils;
 
-import javax.activation.DataHandler;
-import javax.activation.DataSource;
-import javax.activation.FileDataSource;
-import javax.mail.BodyPart;
-import javax.mail.Message;
-import javax.mail.MessagingException;
-import javax.mail.Multipart;
-import javax.mail.Session;
-import javax.mail.Transport;
-import javax.mail.internet.InternetAddress;
-import javax.mail.internet.MimeBodyPart;
-import javax.mail.internet.MimeMessage;
-import javax.mail.internet.MimeMultipart;
+import jakarta.activation.DataHandler;
+import jakarta.activation.DataSource;
+import jakarta.activation.FileDataSource;
+import jakarta.mail.BodyPart;
+import jakarta.mail.Message;
+import jakarta.mail.MessagingException;
+import jakarta.mail.Multipart;
+import jakarta.mail.Session;
+import jakarta.mail.Transport;
+import jakarta.mail.internet.InternetAddress;
+import jakarta.mail.internet.MimeBodyPart;
+import jakarta.mail.internet.MimeMessage;
+import jakarta.mail.internet.MimeMultipart;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -21,10 +21,10 @@ import java.util.Properties;
 
 @Component
 public class Emailer {
-	
+
 	@Value("${app.config.param.smtphost}")
 	private String smtpHost;
-	
+
 	public boolean send(String from, String to, String subject, String body) {
 		Properties properties = System.getProperties();
 		properties.setProperty("mail.smtp.host", smtpHost);
@@ -44,7 +44,7 @@ public class Emailer {
 			return false;
 		}
 	}
-	
+
 	public boolean send(String from, String[] to, String[] cc, String subject, String body, String[] files) {
 		Properties properties = System.getProperties();
 		properties.setProperty("mail.smtp.host", smtpHost);
@@ -57,29 +57,29 @@ public class Emailer {
 				System.out.println("To: " + rcpt);
 				message.addRecipient(Message.RecipientType.TO, new InternetAddress(rcpt));
 			}
-			
+
 			for(String rcpt : cc) {
 				message.addRecipient(Message.RecipientType.CC, new InternetAddress(rcpt));
 			}
 			message.setSubject(subject);
-			
+
 			BodyPart messageBodyPart = new MimeBodyPart();
 			messageBodyPart.setText(body);
-			
-	        Multipart multipart = new MimeMultipart();
-	        multipart.addBodyPart(messageBodyPart);
-	        
-	        for(String file : files) {
-		        messageBodyPart = new MimeBodyPart();
-		        DataSource source = new FileDataSource(file);
-		        messageBodyPart.setDataHandler(new DataHandler(source));
-		        messageBodyPart.setFileName(file.substring(file.lastIndexOf("/") + 1,file.length()));
-		        multipart.addBodyPart(messageBodyPart);
-	        }
-            message.setContent(multipart);
-            
+
+			Multipart multipart = new MimeMultipart();
+			multipart.addBodyPart(messageBodyPart);
+
+			for(String file : files) {
+				messageBodyPart = new MimeBodyPart();
+				DataSource source = new FileDataSource(file);
+				messageBodyPart.setDataHandler(new DataHandler(source));
+				messageBodyPart.setFileName(file.substring(file.lastIndexOf("/") + 1));
+				multipart.addBodyPart(messageBodyPart);
+			}
+			message.setContent(multipart);
+
 			Transport.send(message);
-			
+
 			System.out.println("message sent successfully...");
 			return true;
 		} catch (MessagingException mex) {

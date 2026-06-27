@@ -1,8 +1,8 @@
-version: "3.9"
-
 services:
   negotiated-rates-backend:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile
     image: negotiated-rates-backend:v1
     container_name: negotiated-rates-backend
     restart: always
@@ -12,3 +12,6 @@ services:
 
     volumes:
       - /var/logs:/logs
+
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
