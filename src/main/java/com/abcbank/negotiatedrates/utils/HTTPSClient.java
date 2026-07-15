@@ -28,14 +28,20 @@ import okhttp3.Response;
 @Component
 public class HTTPSClient {
 
-	static OkHttpClient client = getUnsafeOkHttpClient();
-	
+	private final OkHttpClient client;
+
+	public HTTPSClient() {
+		this(getUnsafeOkHttpClient());
+	}
+
+	public HTTPSClient(OkHttpClient client) {
+		this.client = client;
+	}
+
 	public String sendHttpsRequest(String uri, String data, String requestMethod, HashMap<String,String> otherHeaders, String contentType) {
-		boolean post = true;
 		if(!uri.contains("token") && !uri.contains("auth") && !uri.contains("echo"))
 		    log.info("\n ==================== Uri {} \n ==================== Request {} ====================", uri, data == null ? "" : data);
 		if(contentType.equalsIgnoreCase("text")) {
-			post = false;
 			contentType = "text/plain";
 		} else if(contentType.equalsIgnoreCase("json")) {
 			contentType = "application/json";
@@ -49,27 +55,29 @@ public class HTTPSClient {
 			contentType = "application/" + contentType.toLowerCase();
 		}
 		if(data == null) data = "";
-		RequestBody body = RequestBody.create(MediaType.parse(contentType), data);
+		RequestBody body = RequestBody.create(data, MediaType.parse(contentType));
 
 		Request.Builder requestBuilder = new Request.Builder().url(uri);
 		requestBuilder.addHeader("Content-Type", contentType);
-		
+
 		for (Map.Entry<String,String> entry : otherHeaders.entrySet()) {
 			String key = entry.getKey();
             String value = entry.getValue();
             if(key != null && value != null)
                 requestBuilder.addHeader(key, value);
 		}
-		
-		if(post == true)
+
+		if (!"GET".equalsIgnoreCase(requestMethod))
 			requestBuilder.post(body);
 
 		Call call = client.newCall(requestBuilder.build());
 		Response response;
-		String responseString = null;
+		String responseString = "";
 		try {
 			response = call.execute();
-			responseString = response.body().string();
+			if (response.body() != null) {
+				responseString = response.body().string();
+			}
 			response.close();
 		} catch (IOException e) {
 			log.error(e.getMessage());
@@ -78,13 +86,11 @@ public class HTTPSClient {
 		    log.info("\n ======================= Response {} ====================", responseString.length() < 500 ? responseString : responseString.substring(0, 500));
 		return responseString;
 	}
-	
+
 	public String sendHttpsRequest(String uri, String data, String requestMethod, String authorization, String contentType) {
 		if(!uri.contains("token") && !uri.contains("auth") && !uri.contains("echo"))
 		    log.info("\n ==================== Uri {} \n ==================== Request {} ====================", uri, data == null ? "" : data);
-		boolean post = true;
 		if(contentType.equalsIgnoreCase("text")) {
-			post = false;
 			contentType = "text/plain";
 		} else if(contentType.equalsIgnoreCase("json")) {
 			contentType = "application/json";
@@ -99,21 +105,23 @@ public class HTTPSClient {
 		}
 
 		if(data == null) data = "";
-		RequestBody body = RequestBody.create(MediaType.parse(contentType), data);
+		RequestBody body = RequestBody.create(data, MediaType.parse(contentType));
 
 		Request.Builder requestBuilder = new Request.Builder().url(uri);
 		requestBuilder.addHeader("Content-Type", contentType);
 		if(authorization != null)
 			requestBuilder.addHeader("Authorization", authorization);
-		if(post == true)
+		if (!"GET".equalsIgnoreCase(requestMethod))
 			requestBuilder.post(body);
 
 		Call call = client.newCall(requestBuilder.build());
 		Response response;
-		String responseString = null;
+		String responseString = "";
 		try {
 			response = call.execute();
-			responseString = response.body().string();
+			if (response.body() != null) {
+				responseString = response.body().string();
+			}
 			response.close();
 		} catch (IOException e) {
 			log.error(e.getMessage());

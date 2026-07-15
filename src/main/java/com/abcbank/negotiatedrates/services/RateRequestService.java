@@ -1,10 +1,9 @@
 package com.abcbank.negotiatedrates.services;
 
 import java.sql.Timestamp;
-import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import com.abcbank.negotiatedrates.dto.DTORateApproval;
@@ -18,100 +17,130 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class RateRequestService {
 
-    @Autowired
-    private RateRequestRepo rateRequestRepo;
+    private static final byte STATUS_PENDING = 0;
+    private static final byte STATUS_APPROVED = 1;
 
-    public RateRequest saveRateRequest(DTORateRequest dtoRateRequest) {
-        RateRequest rateRequest = new RateRequest();
+    private final RateRequestRepo rateRequestRepo;
 
-        if (dtoRateRequest.getId() > 0) {
-            rateRequest = rateRequestRepo.findById(dtoRateRequest.getId());
-            if (rateRequest == null || rateRequest.getUuid() == null) return new RateRequest();
-            if (!rateRequest.getUuid().equals(dtoRateRequest.getUuid())) return new RateRequest();
+    public RateRequestService(RateRequestRepo rateRequestRepo) {
+        this.rateRequestRepo = rateRequestRepo;
+    }
+
+    public Optional<RateRequest> saveRateRequest(DTORateRequest dto) {
+
+        RateRequest entity = prepareEntity(dto);
+
+        if (!isValid(entity)) {
+            log.warn("Invalid RateRequest payload: {}", dto);
+            return Optional.empty();
+        }
+
+        applyTimestamps(entity);
+
+        try {
+            log.info("Saving RateRequest: {}", entity);
+            return Optional.of(rateRequestRepo.save(entity));
+        } catch (Exception e) {
+            log.error("Error saving RateRequest", e);
+            return Optional.empty();
+        }
+    }
+
+    public Optional<RateRequest> saveRateApproval(DTORateApproval dto) {
+
+        if (dto.getId() <= 0) {
+            return Optional.empty();
+        }
+
+        RateRequest entity = rateRequestRepo.findById(dto.getId());
+
+        if (!isEntityValid(entity, dto.getUuid())) {
+            return Optional.empty();
+        }
+
+        entity.setGrantedAmountLimit(dto.getGrantedAmountLimit());
+        entity.setGrantedRate(dto.getGrantedRate());
+        entity.setGrantedBy(dto.getGrantedBy());
+        entity.setStatus(dto.getStatus());
+
+        applyTimestamps(entity);
+
+        try {
+            return Optional.of(rateRequestRepo.save(entity));
+        } catch (Exception e) {
+            log.error("Error approving RateRequest", e);
+            return Optional.empty();
+        }
+    }
+
+    private RateRequest prepareEntity(DTORateRequest dto) {
+
+        RateRequest entity = null;
+
+        if (dto.getId() > 0) {
+            entity = rateRequestRepo.findById(dto.getId());
+
+            if (entity == null || !entity.getUuid().equals(dto.getUuid())) {
+                throw new IllegalStateException("Invalid RateRequest update attempt");
+            }
         } else {
-            UUID uuid = UUID.randomUUID();
-            rateRequest.setUuid(uuid.toString());
-            rateRequest.setStatus((byte) 0);
+            entity = new RateRequest();
+            entity.setUuid(UUID.randomUUID().toString());
+            entity.setStatus(STATUS_PENDING);
         }
 
-        rateRequest = mapEntity(dtoRateRequest, rateRequest);
-
-        if (rateRequest.getCustId() == null ||
-            rateRequest.getSourceCurrency() == null ||
-            rateRequest.getDestinationCurrency() == null ||
-            rateRequest.getRequestedAmountLimit() < 0.1) {
-            return new RateRequest();
-        }
-
-        Timestamp ts = new Timestamp(System.currentTimeMillis());
-        rateRequest.setEdittedOn(ts);
-        if (rateRequest.getCreatedOn() == null) {
-            rateRequest.setCreatedOn(ts);
-        }
-
-        try {
-            log.info("Persisting RateRequest: {}", rateRequest);
-            return rateRequestRepo.save(rateRequest);
-        } catch (Exception e) {
-            log.error("Error saving RateRequest: {}", e.getMessage(), e);
-            return new RateRequest();
-        }
+        return mapToEntity(dto, entity);
     }
 
-    public RateRequest saveRateApproval(DTORateApproval dtoRateApproval) {
-        if (dtoRateApproval.getId() <= 0) return new RateRequest();
+    private RateRequest mapToEntity(DTORateRequest dto, RateRequest entity) {
 
-        RateRequest rateRequest = rateRequestRepo.findById(dtoRateApproval.getId());
-        if (rateRequest == null || rateRequest.getUuid() == null) return new RateRequest();
-        if (!rateRequest.getUuid().equals(dtoRateApproval.getUuid())) return new RateRequest();
+        entity.setId(dto.getId());
+        entity.setRequestedAmountLimit(dto.getAmountLimit());
+        entity.setCustId(dto.getCustId());
+        entity.setRequestedBy(dto.getRequestedBy());
+        entity.setRequestedRate(dto.getRequestedRate());
+        entity.setCustomerName(dto.getCustomerName());
+        entity.setSourceCurrency(dto.getSourceCurrency());
+        entity.setDestinationCurrency(dto.getDestinationCurrency());
+        entity.setTransferType(dto.getTransferType());
+        entity.setNotificationEmail(dto.getNotificationEmail());
 
-        rateRequest.setGrantedAmountLimit(dtoRateApproval.getGrantedAmountLimit());
-        rateRequest.setGrantedRate(dtoRateApproval.getGrantedRate());
-        rateRequest.setGrantedBy(dtoRateApproval.getGrantedBy());
-        rateRequest.setStatus(dtoRateApproval.getStatus());
+        return entity;
+    }
 
-        Timestamp ts = new Timestamp(System.currentTimeMillis());
-        rateRequest.setEdittedOn(ts);
+    private boolean isValid(RateRequest entity) {
+        return entity.getCustId() != null
+                && entity.getSourceCurrency() != null
+                && entity.getDestinationCurrency() != null
+                && entity.getRequestedAmountLimit() != null
+                && entity.getRequestedAmountLimit() >= 0.1;
+    }
 
-        try {
-            return rateRequestRepo.save(rateRequest);
-        } catch (Exception e) {
-            log.error("Error approving RateRequest: {}", e.getMessage(), e);
-            return new RateRequest();
+    private boolean isEntityValid(RateRequest entity, String uuid) {
+        return entity != null
+                && entity.getUuid() != null
+                && entity.getUuid().equals(uuid);
+    }
+
+    private void applyTimestamps(RateRequest entity) {
+        Timestamp now = new Timestamp(System.currentTimeMillis());
+
+        entity.setEdittedOn(now);
+
+        if (entity.getCreatedOn() == null) {
+            entity.setCreatedOn(now);
         }
     }
 
-    private RateRequest mapEntity(DTORateRequest dtoRateRequest, RateRequest request) {
-        request.setId(dtoRateRequest.getId());
-        request.setRequestedAmountLimit(dtoRateRequest.getAmountLimit());
-        request.setCustId(dtoRateRequest.getCustId());
-        request.setRequestedBy(dtoRateRequest.getRequestedBy());
-        request.setRequestedRate(dtoRateRequest.getRequestedRate());
-        request.setCustomerName(dtoRateRequest.getCustomerName());
-        request.setSourceCurrency(dtoRateRequest.getSourceCurrency());
-        request.setDestinationCurrency(dtoRateRequest.getDestinationCurrency());
-        request.setTransferType(dtoRateRequest.getTransferType());
-        request.setNotificationEmail(dtoRateRequest.getNotificationEmail());
-        return request;
+    public Optional<RateRequest> findPendingCustomerRateRequest(String custId) {
+        return rateRequestRepo.findByCustIdAndStatus(custId, STATUS_PENDING)
+                .stream()
+                .findFirst();
     }
 
-    public RateRequest findPendingCustomerRateRequest(String custId) {
-        byte pendingTreasuryStatus = 0;
-        List<RateRequest> rateRequests = rateRequestRepo.findByCustIdAndStatus(custId, pendingTreasuryStatus);
-        return rateRequests.isEmpty() ? new RateRequest() : rateRequests.get(0);
-    }
-
-    public RateRequest findPendingCustomerRateAccept(String custId) {
-        byte pendingCustomerStatus = 1;
-        List<RateRequest> rateRequests = rateRequestRepo.findByCustIdAndStatus(custId, pendingCustomerStatus);
-        return rateRequests.isEmpty() ? new RateRequest() : rateRequests.get(0);
-    }
-
-    public RateRequest findPendingCustomerRateAcceptByCustId(String custId) {
-        return findPendingCustomerRateAccept(custId);
-    }
-
-    public RateRequestRepo getRateRequestRepo() {
-        return rateRequestRepo;
+    public Optional<RateRequest> findPendingCustomerRateAccept(String custId) {
+        return rateRequestRepo.findByCustIdAndStatus(custId, STATUS_APPROVED)
+                .stream()
+                .findFirst();
     }
 }

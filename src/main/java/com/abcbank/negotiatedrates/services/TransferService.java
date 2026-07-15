@@ -2,7 +2,6 @@ package com.abcbank.negotiatedrates.services;
 
 import java.sql.Timestamp;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import com.abcbank.negotiatedrates.dto.DTOTransfer;
@@ -17,11 +16,13 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class TransferService {
 
-    @Autowired
-    private RateRequestRepo rateRequestRepo;
+    private final RateRequestRepo rateRequestRepo;
+    private final TransferRepo transferRepo;
 
-    @Autowired
-    private TransferRepo transferRepo;
+    public TransferService(RateRequestRepo rateRequestRepo, TransferRepo transferRepo) {
+        this.rateRequestRepo = rateRequestRepo;
+        this.transferRepo = transferRepo;
+    }
 
     public Transfer saveTransfer(DTOTransfer dtoTransfer) {
         Transfer transfer;

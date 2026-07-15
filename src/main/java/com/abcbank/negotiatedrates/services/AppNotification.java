@@ -43,7 +43,7 @@ public class AppNotification {
             double rate = request.getGrantedRate();
             subject = "Negotiated Rate Offer Accepted";
             body = String.format("Hello %s, \n\nYou have accepted the granted negotiated rate of %,.2f, for customer name %s, currency %s to %s. You can now go ahead and transact, the rate "
-            + "will be applied on your transaction automatically. You can transact upto %s%,.2f with this rate", name, rate, request.getCustomerName(), request.getSourceCurrency(), request.getDestinationCurrency(), request.getDestinationCurrency(), request.getGrantedAmountLimit());
+    				+ "will be applied on your transaction automatically. You can transact upto %,.2f with this rate", name, rate, request.getCustomerName(), request.getSourceCurrency(), request.getDestinationCurrency(), request.getGrantedAmountLimit());
         } else if(type.equalsIgnoreCase("rejected")) {
             double rate = request.getGrantedRate();
             subject = "Negotiated Rate Offer Rejected";
