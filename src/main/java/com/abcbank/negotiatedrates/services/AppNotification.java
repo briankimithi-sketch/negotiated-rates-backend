@@ -1,6 +1,5 @@
 package com.abcbank.negotiatedrates.services;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -13,12 +12,15 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Service
 public class AppNotification {
-   
-    @Autowired
-    private Emailer emailer;
+    
+    private final Emailer emailer;
     
     @Value("${app.config.param.email-from}")
     private String from;
+
+    public AppNotification(Emailer emailer) {
+        this.emailer = emailer;
+    }
 
     public void sendRateRequestNotification(RateRequest request, String type) {
         String name = StringOperation.getFirstWord(request.getRequestedBy());

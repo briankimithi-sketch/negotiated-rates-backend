@@ -39,12 +39,12 @@ class AuthControllerTest {
 
         DTOAuthPayloadResponse expected = new DTOAuthPayloadResponse();
         expected.access_token = "token-123";
-        when(restTemplate.exchange(
+        when(restTemplate.<DTOAuthPayloadResponse>exchange(
                 org.mockito.ArgumentMatchers.anyString(),
                 org.mockito.ArgumentMatchers.any(HttpMethod.class),
-                org.mockito.ArgumentMatchers.any(HttpEntity.class),
-                org.mockito.ArgumentMatchers.any(Class.class)))
-                .thenReturn(ResponseEntity.ok(expected));
+                org.mockito.ArgumentMatchers.<HttpEntity<?>>any(),
+                org.mockito.ArgumentMatchers.<Class<DTOAuthPayloadResponse>>any()))
+                .thenReturn(ResponseEntity.<DTOAuthPayloadResponse>ok(expected));
 
         DTOAuthPayloadResponse result = controller.authenticateUser(payload);
 
@@ -52,8 +52,8 @@ class AuthControllerTest {
         verify(restTemplate).exchange(
                 org.mockito.ArgumentMatchers.anyString(),
                 org.mockito.ArgumentMatchers.any(HttpMethod.class),
-                org.mockito.ArgumentMatchers.any(HttpEntity.class),
-                org.mockito.ArgumentMatchers.any(Class.class));
+                org.mockito.ArgumentMatchers.<HttpEntity<?>>any(),
+                org.mockito.ArgumentMatchers.<Class<DTOAuthPayloadResponse>>any());
     }
 
     @Test
@@ -62,11 +62,11 @@ class AuthControllerTest {
         payload.setUsername("user");
         payload.setPassword("bad");
 
-        when(restTemplate.exchange(
+        when(restTemplate.<DTOAuthPayloadResponse>exchange(
                 org.mockito.ArgumentMatchers.anyString(),
                 org.mockito.ArgumentMatchers.any(HttpMethod.class),
-                org.mockito.ArgumentMatchers.any(HttpEntity.class),
-                org.mockito.ArgumentMatchers.any(Class.class)))
+                org.mockito.ArgumentMatchers.<HttpEntity<?>>any(),
+                org.mockito.ArgumentMatchers.<Class<DTOAuthPayloadResponse>>any()))
                 .thenThrow(new RuntimeException("400 Bad Request: invalid_grant"));
 
         DTOAuthPayloadResponse result = controller.authenticateUser(payload);

@@ -1,5 +1,6 @@
 package com.abcbank.negotiatedrates.controllers;
 
+import static org.mockito.Mockito.mock;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -10,8 +11,10 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -22,15 +25,24 @@ import com.abcbank.negotiatedrates.services.RateRequestService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 @WebMvcTest(RateRequestController.class)
+@Import(RateRequestControllerTest.TestMocks.class)
 class RateRequestControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
 
-    @MockBean
+    @Autowired
     private RateRequestService rateRequestService;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
+
+    @TestConfiguration
+    static class TestMocks {
+        @Bean
+        RateRequestService rateRequestService() {
+            return mock(RateRequestService.class);
+        }
+    }
 
     @Test
     void createRateRequest_returns200WhenSaved() throws Exception {

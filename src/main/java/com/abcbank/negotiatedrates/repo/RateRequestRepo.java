@@ -9,8 +9,6 @@ import com.abcbank.negotiatedrates.entities.RateRequest;
 
 public interface RateRequestRepo extends CrudRepository<RateRequest, Integer> {
 
-	List<RateRequest> findAll();
-
 	// ✅ matches entity field custId and service calls
 	@Query(value = "select r.* from rate_request r " +
 			"where date(r.editted_on) = date(now()) and r.cust_id = ?1 " +

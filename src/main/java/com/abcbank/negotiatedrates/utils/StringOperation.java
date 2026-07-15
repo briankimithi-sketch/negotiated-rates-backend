@@ -51,7 +51,7 @@ public static void main(String[] args) {
 			return false;
 		}
 		try {
-			double d = Double.parseDouble(string);
+			Double.parseDouble(string);
 		} catch (NumberFormatException nfe) {
 			return false;
 		}

@@ -5,12 +5,13 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.Timestamp;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.test.context.TestPropertySource;
 
 import com.abcbank.negotiatedrates.entities.RateRequest;
@@ -73,7 +74,8 @@ class TransferRepoTest {
         t.setCreatedOn(new Timestamp(System.currentTimeMillis()));
         transferRepo.save(t);
 
-        List<Transfer> all = transferRepo.findAll();
+        List<Transfer> all = new ArrayList<>();
+        transferRepo.findAll().forEach(all::add);
         assertTrue(all.size() >= 1);
     }
 }
