@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.sql.Timestamp;
+import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -56,7 +57,7 @@ class TransferServiceTest {
     void saveTransfer_newTransfer_createsAndSaves() {
         Transfer saved = new Transfer();
         saved.setId(99);
-        when(rateRequestRepo.findById(10)).thenReturn(new RateRequest());
+        when(rateRequestRepo.findById(10)).thenReturn(Optional.of(new RateRequest()));
         when(transferRepo.save(any(Transfer.class))).thenAnswer(i -> i.getArgument(0));
 
         Transfer result = service.saveTransfer(validDto);
@@ -75,8 +76,8 @@ class TransferServiceTest {
         existing.setId(42);
         existing.setCreatedOn(new Timestamp(System.currentTimeMillis() - 10000));
 
-        when(transferRepo.findById(42)).thenReturn(existing);
-        when(rateRequestRepo.findById(10)).thenReturn(new RateRequest());
+        when(transferRepo.findById(42)).thenReturn(Optional.of(existing));
+        when(rateRequestRepo.findById(10)).thenReturn(Optional.of(new RateRequest()));
         when(transferRepo.save(any(Transfer.class))).thenAnswer(i -> i.getArgument(0));
 
         validDto.setId(42);
@@ -94,7 +95,7 @@ class TransferServiceTest {
 
     @Test
     void saveTransfer_repoThrows_returnsNull() {
-        when(rateRequestRepo.findById(10)).thenReturn(new RateRequest());
+        when(rateRequestRepo.findById(10)).thenReturn(Optional.of(new RateRequest()));
         when(transferRepo.save(any(Transfer.class))).thenThrow(new RuntimeException("db down"));
 
         Transfer result = service.saveTransfer(validDto);
@@ -104,7 +105,7 @@ class TransferServiceTest {
 
     @Test
     void saveTransfer_unknownRateRequest_setsNullRateRequest() {
-        when(rateRequestRepo.findById(10)).thenReturn(null);
+        when(rateRequestRepo.findById(10)).thenReturn(Optional.empty());
         when(transferRepo.save(any(Transfer.class))).thenAnswer(i -> i.getArgument(0));
 
         Transfer result = service.saveTransfer(validDto);

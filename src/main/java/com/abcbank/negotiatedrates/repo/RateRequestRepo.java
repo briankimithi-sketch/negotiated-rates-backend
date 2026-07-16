@@ -22,8 +22,6 @@ public interface RateRequestRepo extends CrudRepository<RateRequest, Integer> {
 			"and date(r.created_on) = date(now()) order by r.id asc", nativeQuery = true)
 	List<RateRequest> findExistingNegotiatedRateRequest(String custId, String sourceCurrency, String destinationCurrency);
 
-	RateRequest findById(int id);
-
 	List<RateRequest> findByStatus(byte status);
 
 	@Query(value = "select r.* from rate_request r " +

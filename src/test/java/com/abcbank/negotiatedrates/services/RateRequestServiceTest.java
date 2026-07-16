@@ -22,9 +22,11 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.abcbank.negotiatedrates.dto.DTORateAccept;
 import com.abcbank.negotiatedrates.dto.DTORateApproval;
 import com.abcbank.negotiatedrates.dto.DTORateRequest;
 import com.abcbank.negotiatedrates.entities.RateRequest;
+import com.abcbank.negotiatedrates.exceptions.BadRequestException;
 import com.abcbank.negotiatedrates.repo.RateRequestRepo;
 
 @ExtendWith(MockitoExtension.class)
@@ -32,6 +34,7 @@ class RateRequestServiceTest {
 
     private static final byte STATUS_PENDING = 0;
     private static final byte STATUS_APPROVED = 1;
+    private static final byte STATUS_ACCEPTED = 2;
 
     @Mock
     private RateRequestRepo rateRequestRepo;
@@ -85,7 +88,7 @@ class RateRequestServiceTest {
         existing.setUuid(uuid);
         existing.setStatus(STATUS_PENDING);
 
-        when(rateRequestRepo.findById(existingId)).thenReturn(existing);
+        when(rateRequestRepo.findById(existingId)).thenReturn(Optional.of(existing));
         when(rateRequestRepo.save(any(RateRequest.class))).thenAnswer(i -> i.getArgument(0));
 
         validRequest.setId(existingId);
@@ -107,7 +110,7 @@ class RateRequestServiceTest {
         existing.setId(existingId);
         existing.setUuid("original-uuid");
 
-        when(rateRequestRepo.findById(existingId)).thenReturn(existing);
+        when(rateRequestRepo.findById(existingId)).thenReturn(Optional.of(existing));
 
         validRequest.setId(existingId);
         validRequest.setUuid("different-uuid");
@@ -117,42 +120,42 @@ class RateRequestServiceTest {
     }
 
     @Test
-    void saveRateRequest_missingCustId_returnsEmpty() {
+    void saveRateRequest_missingCustId_throwsBadRequest() {
         validRequest.setCustId(null);
 
-        Optional<RateRequest> result = service.saveRateRequest(validRequest);
-
-        assertFalse(result.isPresent());
+        BadRequestException ex = assertThrows(BadRequestException.class,
+                () -> service.saveRateRequest(validRequest));
+        assertTrue(ex.getMessage().contains("custId"));
         verify(rateRequestRepo, never()).save(any());
     }
 
     @Test
-    void saveRateRequest_missingCurrencies_returnsEmpty() {
+    void saveRateRequest_missingCurrencies_throwsBadRequest() {
         validRequest.setSourceCurrency(null);
 
-        Optional<RateRequest> result = service.saveRateRequest(validRequest);
-
-        assertFalse(result.isPresent());
+        BadRequestException ex = assertThrows(BadRequestException.class,
+                () -> service.saveRateRequest(validRequest));
+        assertTrue(ex.getMessage().contains("sourceCurrency"));
         verify(rateRequestRepo, never()).save(any());
     }
 
     @Test
-    void saveRateRequest_amountBelowThreshold_returnsEmpty() {
+    void saveRateRequest_amountBelowThreshold_throwsBadRequest() {
         validRequest.setAmountLimit(0.05);
 
-        Optional<RateRequest> result = service.saveRateRequest(validRequest);
-
-        assertFalse(result.isPresent());
+        BadRequestException ex = assertThrows(BadRequestException.class,
+                () -> service.saveRateRequest(validRequest));
+        assertTrue(ex.getMessage().contains("at least 0.1"));
         verify(rateRequestRepo, never()).save(any());
     }
 
     @Test
-    void saveRateRequest_nullAmount_returnsEmpty() {
+    void saveRateRequest_nullAmount_throwsBadRequest() {
         validRequest.setAmountLimit(null);
 
-        Optional<RateRequest> result = service.saveRateRequest(validRequest);
-
-        assertFalse(result.isPresent());
+        BadRequestException ex = assertThrows(BadRequestException.class,
+                () -> service.saveRateRequest(validRequest));
+        assertTrue(ex.getMessage().contains("amountLimit"));
         verify(rateRequestRepo, never()).save(any());
     }
 
@@ -186,7 +189,7 @@ class RateRequestServiceTest {
         approval.setGrantedBy("mgr");
         approval.setStatus(STATUS_APPROVED);
 
-        when(rateRequestRepo.findById(7)).thenReturn(null);
+        when(rateRequestRepo.findById(7)).thenReturn(Optional.empty());
 
         Optional<RateRequest> result = service.saveRateApproval(approval);
 
@@ -208,7 +211,7 @@ class RateRequestServiceTest {
         existing.setId(7);
         existing.setUuid("stored-uuid");
 
-        when(rateRequestRepo.findById(7)).thenReturn(existing);
+        when(rateRequestRepo.findById(7)).thenReturn(Optional.of(existing));
 
         Optional<RateRequest> result = service.saveRateApproval(approval);
 
@@ -231,7 +234,7 @@ class RateRequestServiceTest {
         existing.setUuid("matching-uuid");
         existing.setCreatedOn(new Timestamp(System.currentTimeMillis() - 10000));
 
-        when(rateRequestRepo.findById(7)).thenReturn(existing);
+        when(rateRequestRepo.findById(7)).thenReturn(Optional.of(existing));
         when(rateRequestRepo.save(any(RateRequest.class))).thenAnswer(i -> i.getArgument(0));
 
         Optional<RateRequest> result = service.saveRateApproval(approval);
@@ -261,12 +264,90 @@ class RateRequestServiceTest {
         existing.setId(7);
         existing.setUuid("matching-uuid");
 
-        when(rateRequestRepo.findById(7)).thenReturn(existing);
+        when(rateRequestRepo.findById(7)).thenReturn(Optional.of(existing));
         when(rateRequestRepo.save(any(RateRequest.class))).thenThrow(new RuntimeException("db down"));
 
         Optional<RateRequest> result = service.saveRateApproval(approval);
 
         assertFalse(result.isPresent());
+    }
+
+    @Test
+    void saveRateAccept_acceptAction_setsAcceptedStatus() {
+        DTORateAccept dto = new DTORateAccept();
+        dto.setId(7);
+        dto.setUuid("matching-uuid");
+        dto.setAction("ACCEPT");
+
+        RateRequest existing = new RateRequest();
+        existing.setId(7);
+        existing.setUuid("matching-uuid");
+        existing.setStatus(STATUS_APPROVED);
+        existing.setCreatedOn(new Timestamp(System.currentTimeMillis() - 10000));
+
+        when(rateRequestRepo.findById(7)).thenReturn(Optional.of(existing));
+        when(rateRequestRepo.save(any(RateRequest.class))).thenAnswer(i -> i.getArgument(0));
+
+        Optional<RateRequest> result = service.saveRateAccept(dto);
+
+        assertTrue(result.isPresent());
+        assertEquals(STATUS_ACCEPTED, result.get().getStatus());
+        verify(rateRequestRepo).save(existing);
+    }
+
+    @Test
+    void saveRateAccept_rejectAction_setsPendingStatus() {
+        DTORateAccept dto = new DTORateAccept();
+        dto.setId(7);
+        dto.setUuid("matching-uuid");
+        dto.setAction("REJECT");
+
+        RateRequest existing = new RateRequest();
+        existing.setId(7);
+        existing.setUuid("matching-uuid");
+        existing.setStatus(STATUS_APPROVED);
+        existing.setCreatedOn(new Timestamp(System.currentTimeMillis() - 10000));
+
+        when(rateRequestRepo.findById(7)).thenReturn(Optional.of(existing));
+        when(rateRequestRepo.save(any(RateRequest.class))).thenAnswer(i -> i.getArgument(0));
+
+        Optional<RateRequest> result = service.saveRateAccept(dto);
+
+        assertTrue(result.isPresent());
+        assertEquals(STATUS_PENDING, result.get().getStatus());
+        verify(rateRequestRepo).save(existing);
+    }
+
+    @Test
+    void saveRateAccept_invalidAction_returnsEmpty() {
+        DTORateAccept dto = new DTORateAccept();
+        dto.setId(7);
+        dto.setUuid("matching-uuid");
+        dto.setAction("INVALID");
+
+        RateRequest existing = new RateRequest();
+        existing.setId(7);
+        existing.setUuid("matching-uuid");
+        existing.setStatus(STATUS_APPROVED);
+
+        when(rateRequestRepo.findById(7)).thenReturn(Optional.of(existing));
+
+        Optional<RateRequest> result = service.saveRateAccept(dto);
+
+        assertFalse(result.isPresent());
+        verify(rateRequestRepo, never()).save(any());
+    }
+
+    @Test
+    void saveRateAccept_missingAction_returnsEmpty() {
+        DTORateAccept dto = new DTORateAccept();
+        dto.setId(7);
+        dto.setUuid("matching-uuid");
+
+        Optional<RateRequest> result = service.saveRateAccept(dto);
+
+        assertFalse(result.isPresent());
+        verify(rateRequestRepo, never()).save(any());
     }
 
     @Test

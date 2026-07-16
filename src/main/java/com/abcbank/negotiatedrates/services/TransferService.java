@@ -1,6 +1,7 @@
 package com.abcbank.negotiatedrates.services;
 
 import java.sql.Timestamp;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 
@@ -28,8 +29,8 @@ public class TransferService {
         Transfer transfer;
 
         // If updating an existing transfer
-        if (dtoTransfer.getId() > 0) {
-            transfer = transferRepo.findById(dtoTransfer.getId());
+        if (dtoTransfer.getId() != null && dtoTransfer.getId() > 0) {
+            transfer = transferRepo.findById(dtoTransfer.getId()).orElse(null);
         } else {
             transfer = new Transfer();
         }
@@ -54,9 +55,14 @@ public class TransferService {
     private Transfer mapEntity(DTOTransfer dtoTransfer, Transfer transfer) {
         log.info("Mapping DTOTransfer to Transfer entity: {}", dtoTransfer);
 
-        RateRequest rateRequest = rateRequestRepo.findById(dtoTransfer.getRateRequestId());
+        RateRequest rateRequest = null;
+        if (dtoTransfer.getRateRequestId() != null) {
+            rateRequest = rateRequestRepo.findById(dtoTransfer.getRateRequestId()).orElse(null);
+        }
 
-        transfer.setId(dtoTransfer.getId());
+        if (dtoTransfer.getId() != null) {
+            transfer.setId(dtoTransfer.getId());
+        }
         transfer.setAmount(dtoTransfer.getAmount());
         transfer.setCreatedBy(dtoTransfer.getCreatedBy());
         transfer.setRecipientName(dtoTransfer.getRecipientName());

@@ -6,6 +6,7 @@ import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 
+import com.abcbank.negotiatedrates.dto.DTORateAccept;
 import com.abcbank.negotiatedrates.dto.DTORateApproval;
 import com.abcbank.negotiatedrates.dto.DTORateRequest;
 import com.abcbank.negotiatedrates.entities.RateRequest;
@@ -19,6 +20,7 @@ public class RateRequestService {
 
     private static final byte STATUS_PENDING = 0;
     private static final byte STATUS_APPROVED = 1;
+    private static final byte STATUS_ACCEPTED = 2;
 
     private final RateRequestRepo rateRequestRepo;
 
@@ -31,8 +33,9 @@ public class RateRequestService {
         RateRequest entity = prepareEntity(dto);
 
         if (!isValid(entity)) {
-            log.warn("Invalid RateRequest payload: {}", dto);
-            return Optional.empty();
+            String reason = validationFailureReason(entity);
+            log.warn("Invalid RateRequest payload: {} - {}", dto, reason);
+            throw new com.abcbank.negotiatedrates.exceptions.BadRequestException(reason);
         }
 
         applyTimestamps(entity);
@@ -46,17 +49,56 @@ public class RateRequestService {
         }
     }
 
+    public Optional<RateRequest> saveRateAccept(DTORateAccept dto) {
+
+        if (dto.getId() == null || dto.getId() <= 0 || dto.getUuid() == null || dto.getAction() == null) {
+            return Optional.empty();
+        }
+
+        Optional<RateRequest> optionalEntity = rateRequestRepo.findById(dto.getId());
+
+        if (optionalEntity.isEmpty() || !isEntityValid(optionalEntity.get(), dto.getUuid())) {
+            return Optional.empty();
+        }
+
+        RateRequest entity = optionalEntity.get();
+
+        if (entity.getStatus() != STATUS_APPROVED) {
+            return Optional.empty();
+        }
+
+        String action = dto.getAction().toUpperCase();
+        if ("ACCEPT".equals(action)) {
+            entity.setStatus(STATUS_ACCEPTED);
+        } else if ("REJECT".equals(action)) {
+            entity.setStatus(STATUS_PENDING);
+        } else {
+            return Optional.empty();
+        }
+
+        applyTimestamps(entity);
+
+        try {
+            return Optional.of(rateRequestRepo.save(entity));
+        } catch (Exception e) {
+            log.error("Error {} RateRequest", action.toLowerCase(), e);
+            return Optional.empty();
+        }
+    }
+
     public Optional<RateRequest> saveRateApproval(DTORateApproval dto) {
 
-        if (dto.getId() <= 0) {
+        if (dto.getId() == null || dto.getId() <= 0) {
             return Optional.empty();
         }
 
-        RateRequest entity = rateRequestRepo.findById(dto.getId());
+        Optional<RateRequest> optionalEntity = rateRequestRepo.findById(dto.getId());
 
-        if (!isEntityValid(entity, dto.getUuid())) {
+        if (optionalEntity.isEmpty() || !isEntityValid(optionalEntity.get(), dto.getUuid())) {
             return Optional.empty();
         }
+
+        RateRequest entity = optionalEntity.get();
 
         entity.setGrantedAmountLimit(dto.getGrantedAmountLimit());
         entity.setGrantedRate(dto.getGrantedRate());
@@ -77,12 +119,14 @@ public class RateRequestService {
 
         RateRequest entity = null;
 
-        if (dto.getId() > 0) {
-            entity = rateRequestRepo.findById(dto.getId());
+        if (dto.getId() != null && dto.getId() > 0) {
+            Optional<RateRequest> optionalEntity = rateRequestRepo.findById(dto.getId());
 
-            if (entity == null || !entity.getUuid().equals(dto.getUuid())) {
+            if (optionalEntity.isEmpty() || !optionalEntity.get().getUuid().equals(dto.getUuid())) {
                 throw new IllegalStateException("Invalid RateRequest update attempt");
             }
+
+            entity = optionalEntity.get();
         } else {
             entity = new RateRequest();
             entity.setUuid(UUID.randomUUID().toString());
@@ -94,7 +138,9 @@ public class RateRequestService {
 
     private RateRequest mapToEntity(DTORateRequest dto, RateRequest entity) {
 
-        entity.setId(dto.getId());
+        if (dto.getId() != null) {
+            entity.setId(dto.getId());
+        }
         entity.setRequestedAmountLimit(dto.getAmountLimit());
         entity.setCustId(dto.getCustId());
         entity.setRequestedBy(dto.getRequestedBy());
@@ -104,6 +150,7 @@ public class RateRequestService {
         entity.setDestinationCurrency(dto.getDestinationCurrency());
         entity.setTransferType(dto.getTransferType());
         entity.setNotificationEmail(dto.getNotificationEmail());
+        entity.setAppeal(dto.getAppeal() != null && dto.getAppeal());
 
         return entity;
     }
@@ -114,6 +161,25 @@ public class RateRequestService {
                 && entity.getDestinationCurrency() != null
                 && entity.getRequestedAmountLimit() != null
                 && entity.getRequestedAmountLimit() >= 0.1;
+    }
+
+    private String validationFailureReason(RateRequest entity) {
+        if (entity.getCustId() == null) {
+            return "custId is required";
+        }
+        if (entity.getSourceCurrency() == null) {
+            return "sourceCurrency is required";
+        }
+        if (entity.getDestinationCurrency() == null) {
+            return "destinationCurrency is required";
+        }
+        if (entity.getRequestedAmountLimit() == null) {
+            return "amountLimit is required";
+        }
+        if (entity.getRequestedAmountLimit() < 0.1) {
+            return "amountLimit must be at least 0.1";
+        }
+        return "invalid payload";
     }
 
     private boolean isEntityValid(RateRequest entity, String uuid) {

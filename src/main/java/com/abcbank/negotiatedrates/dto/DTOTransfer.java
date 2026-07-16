@@ -10,8 +10,8 @@ import lombok.ToString;
 @AllArgsConstructor
 @NoArgsConstructor
 public class DTOTransfer {
-    private int id;
-    private int rateRequestId;
+    private Integer id;
+    private Integer rateRequestId;
     private Double amount;
     private String sourceAccount;
     private String custId;              // ✅ renamed from customerId → custId

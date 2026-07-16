@@ -10,7 +10,7 @@ import lombok.ToString;
 @AllArgsConstructor
 @NoArgsConstructor
 public class DTORateRequest {
-    private int id;
+    private Integer id;
     private String custId;
     private String sourceCurrency;
     private String destinationCurrency;
@@ -19,7 +19,7 @@ public class DTORateRequest {
     private String requestedBy;
     private String transferType;
     private String uuid;
-    private boolean appeal;
+    private Boolean appeal;
     private String customerName;
     private String notificationEmail;
 }

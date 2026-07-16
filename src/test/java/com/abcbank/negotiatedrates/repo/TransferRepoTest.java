@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -63,7 +64,7 @@ class TransferRepoTest {
 
         assertNotNull(saved);
         assertTrue(saved.getId() > 0);
-        assertEquals(250.0, transferRepo.findById(saved.getId()).getAmount());
+        assertEquals(250.0, transferRepo.findById(saved.getId()).orElse(null).getAmount());
     }
 
     @Test

@@ -10,10 +10,10 @@ import lombok.ToString;
 @AllArgsConstructor
 @NoArgsConstructor
 public class DTORateApproval {
-    private int id;
+    private Integer id;
     private String uuid;
     private Double grantedAmountLimit;
     private Double grantedRate;
     private String grantedBy;
-    private byte status;   // ✅ changed from int → byte to match entity/service usage
+    private Byte status;   // ✅ changed from int → byte to match entity/service usage
 }
