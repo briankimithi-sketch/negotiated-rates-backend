@@ -1,8 +1,6 @@
 package com.abcbank.negotiatedrates.services;
 
 import java.sql.Timestamp;
-import java.util.Optional;
-
 import org.springframework.stereotype.Service;
 
 import com.abcbank.negotiatedrates.dto.DTOTransfer;

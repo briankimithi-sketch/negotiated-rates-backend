@@ -12,6 +12,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.abcbank.negotiatedrates.config.AppConfigProperties;
 import com.abcbank.negotiatedrates.entities.RateRequest;
 import com.abcbank.negotiatedrates.utils.Emailer;
 
@@ -21,6 +22,9 @@ class AppNotificationTest {
     @Mock
     private Emailer emailer;
 
+    @Mock
+    private AppConfigProperties appConfigProperties;
+
     @InjectMocks
     private AppNotification appNotification;
 
@@ -28,6 +32,7 @@ class AppNotificationTest {
 
     @BeforeEach
     void setUp() {
+        org.mockito.Mockito.when(appConfigProperties.getEmailFrom()).thenReturn("helpdesk@abcthebank.com");
         request = new RateRequest();
         request.setRequestedBy("jane doe");
         request.setCustomerName("Acme Ltd");

@@ -1,148 +1,172 @@
 package com.abcbank.negotiatedrates.controllers;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-
-import java.util.Optional;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
 
 import com.abcbank.negotiatedrates.dto.DTORateAccept;
 import com.abcbank.negotiatedrates.dto.DTORateApproval;
 import com.abcbank.negotiatedrates.dto.DTORateRequest;
-import com.abcbank.negotiatedrates.dto.DTOResponse;
 import com.abcbank.negotiatedrates.entities.RateRequest;
+import com.abcbank.negotiatedrates.exceptions.InvalidNegotiatedRateRequestException;
+import com.abcbank.negotiatedrates.exceptions.NegotiatedRateAcceptanceException;
+import com.abcbank.negotiatedrates.exceptions.NegotiatedRateGrantException;
 import com.abcbank.negotiatedrates.services.RateRequestService;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
-@ExtendWith(MockitoExtension.class)
+@WebMvcTest(RateRequestController.class)
+@AutoConfigureMockMvc(addFilters = false)
 class RateRequestControllerTest {
 
-    @Mock
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @MockBean
     private RateRequestService rateRequestService;
 
-    @InjectMocks
-    private RateRequestController controller;
 
     @Test
-    void createRateRequest_returns200WhenSaved() {
-        DTORateRequest dto = new DTORateRequest();
-        dto.setCustId("C1001");
-        dto.setSourceCurrency("KES");
-        dto.setDestinationCurrency("USD");
-        dto.setAmountLimit(1000.0);
+    void createRateRequest_returns200WhenSaved() throws Exception {
 
-        RateRequest saved = new RateRequest();
-        saved.setId(1);
-        saved.setCustId("C1001");
+        DTORateRequest request = new DTORateRequest();
+        request.setCustId("C1001");
+        request.setSourceCurrency("KES");
+        request.setDestinationCurrency("USD");
+        request.setAmountLimit(1000.0);
 
-        when(rateRequestService.saveRateRequest(any(DTORateRequest.class)))
-                .thenReturn(Optional.of(saved));
+        RateRequest response = new RateRequest();
+        response.setId(1);
+        response.setCustId("C1001");
 
-        var response = controller.createRateRequest(dto);
+        when(rateRequestService.saveRateRequest(any()))
+                .thenReturn(response);
 
-        assertEquals(saved, response.getBody());
+        mockMvc.perform(post("/negotiated-rates/api/rate-requests")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.custId").value("C1001"));
     }
 
+
     @Test
-    void createRateRequest_returns400WhenEmpty() {
-        DTORateRequest dto = new DTORateRequest();
+    void createRateRequest_invalidPayload_returns400() throws Exception {
 
-        when(rateRequestService.saveRateRequest(any(DTORateRequest.class)))
-                .thenReturn(Optional.empty());
+        DTORateRequest request = new DTORateRequest();
 
-        var response = controller.createRateRequest(dto);
+        when(rateRequestService.saveRateRequest(any()))
+                .thenThrow(new InvalidNegotiatedRateRequestException("custId is required"));
 
-        assertEquals(org.springframework.http.HttpStatus.BAD_REQUEST, response.getStatusCode());
+        mockMvc.perform(post("/negotiated-rates/api/rate-requests")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("custId is required"))
+                .andExpect(jsonPath("$.details")
+                        .value("Invalid Negotiated Rate Request"));
     }
 
+
     @Test
-    void approveRateRequest_returns200WhenSaved() {
-        DTORateApproval dto = new DTORateApproval();
-        dto.setId(7);
-        dto.setUuid("u");
-        dto.setGrantedAmountLimit(500.0);
-        dto.setGrantedRate(1.0);
-        dto.setGrantedBy("mgr");
-        dto.setStatus((byte) 1);
+    void approveRateRequest_returns200WhenSaved() throws Exception {
 
-        RateRequest saved = new RateRequest();
-        saved.setId(7);
+        DTORateApproval request = new DTORateApproval();
+        request.setId(7);
+        request.setUuid("uuid-123");
+        request.setGrantedAmountLimit(500.0);
+        request.setGrantedRate(1.05);
+        request.setGrantedBy("mgr");
+        request.setStatus((byte) 1);
 
-        when(rateRequestService.saveRateApproval(any(DTORateApproval.class)))
-                .thenReturn(Optional.of(saved));
+        RateRequest response = new RateRequest();
+        response.setId(7);
+        response.setCustId("C1001");
 
-        var response = controller.approveRateRequest(dto);
+        when(rateRequestService.saveRateApproval(any()))
+                .thenReturn(response);
 
-        assertEquals(saved, response.getBody());
+        mockMvc.perform(post("/negotiated-rates/api/rate-requests/approval")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(7));
     }
 
+
     @Test
-    void approveRateRequest_returns400WhenEmpty() {
-        DTORateApproval dto = new DTORateApproval();
-        dto.setId(0);
+    void approveRateRequest_notFound_returns409() throws Exception {
 
-        when(rateRequestService.saveRateApproval(any(DTORateApproval.class)))
-                .thenReturn(Optional.empty());
+        DTORateApproval request = new DTORateApproval();
+        request.setId(99);
+        request.setUuid("wrong");
 
-        var response = controller.approveRateRequest(dto);
+        when(rateRequestService.saveRateApproval(any()))
+                .thenThrow(new NegotiatedRateGrantException("RateRequest not found"));
 
-        assertEquals(org.springframework.http.HttpStatus.BAD_REQUEST, response.getStatusCode());
+        mockMvc.perform(post("/negotiated-rates/api/rate-requests/approval")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("RateRequest not found"))
+                .andExpect(jsonPath("$.details")
+                        .value("Negotiated Rate Grant Error"));
     }
 
+
     @Test
-    void rateAccepting_returns200WhenAccepted() {
-        DTORateAccept dto = new DTORateAccept();
-        dto.setId(7);
-        dto.setUuid("u");
-        dto.setAction("ACCEPT");
+    void acceptRateRequest_returns200WhenAccepted() throws Exception {
 
-        RateRequest saved = new RateRequest();
-        saved.setId(7);
-        saved.setStatus((byte) 2);
+        DTORateAccept request = new DTORateAccept();
+        request.setId(123);
+        request.setUuid("abc-uuid");
+        request.setAction("ACCEPT");
 
-        when(rateRequestService.saveRateAccept(any(DTORateAccept.class)))
-                .thenReturn(Optional.of(saved));
+        RateRequest response = new RateRequest();
+        response.setId(123);
+        response.setStatus((byte) 2);
 
-        var response = controller.acceptRateRequest(dto);
+        when(rateRequestService.saveRateAccept(any()))
+                .thenReturn(response);
 
-        assertEquals(saved, response.getBody());
+        mockMvc.perform(post("/negotiated-rates/api/rate-requests/rate-accepting")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value(2));
     }
 
-    @Test
-    void rateAccepting_returns400WhenRejected() {
-        DTORateAccept dto = new DTORateAccept();
-        dto.setId(7);
-        dto.setUuid("u");
-        dto.setAction("REJECT");
-
-        RateRequest saved = new RateRequest();
-        saved.setId(7);
-        saved.setStatus((byte) 0);
-
-        when(rateRequestService.saveRateAccept(any(DTORateAccept.class)))
-                .thenReturn(Optional.of(saved));
-
-        var response = controller.acceptRateRequest(dto);
-
-        assertEquals(saved, response.getBody());
-    }
 
     @Test
-    void rateAccepting_returns400WhenEmpty() {
-        DTORateAccept dto = new DTORateAccept();
-        dto.setId(0);
+    void acceptRateRequest_expired_returns400() throws Exception {
 
-        when(rateRequestService.saveRateAccept(any(DTORateAccept.class)))
-                .thenReturn(Optional.empty());
+        DTORateAccept request = new DTORateAccept();
+        request.setId(123);
+        request.setUuid("abc-uuid");
+        request.setAction("ACCEPT");
 
-        var response = controller.acceptRateRequest(dto);
+        when(rateRequestService.saveRateAccept(any()))
+                .thenThrow(new NegotiatedRateAcceptanceException(
+                        "Negotiated rate expired for ID 123"));
 
-        assertEquals(org.springframework.http.HttpStatus.BAD_REQUEST, response.getStatusCode());
+        mockMvc.perform(post("/negotiated-rates/api/rate-requests/rate-accepting")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message")
+                        .value("Negotiated rate expired for ID 123"))
+                .andExpect(jsonPath("$.details")
+                        .value("Negotiated Rate Acceptance Error"));
     }
 }

@@ -1,8 +1,8 @@
 package com.abcbank.negotiatedrates.services;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import com.abcbank.negotiatedrates.config.AppConfigProperties;
 import com.abcbank.negotiatedrates.entities.RateRequest;
 import com.abcbank.negotiatedrates.utils.Emailer;
 import com.abcbank.negotiatedrates.utils.StringOperation;
@@ -14,12 +14,11 @@ import lombok.extern.slf4j.Slf4j;
 public class AppNotification {
     
     private final Emailer emailer;
-    
-    @Value("${app.config.param.email-from}")
-    private String from;
+    private final AppConfigProperties appConfigProperties;
 
-    public AppNotification(Emailer emailer) {
+    public AppNotification(Emailer emailer, AppConfigProperties appConfigProperties) {
         this.emailer = emailer;
+        this.appConfigProperties = appConfigProperties;
     }
 
     public void sendRateRequestNotification(RateRequest request, String type) {
@@ -53,10 +52,10 @@ public class AppNotification {
             name, rate, request.getCustomerName(), request.getSourceCurrency(), request.getDestinationCurrency());
         } else {
             String to = "treasury@abcthebank.com";
-            emailer.send(from, to, subject, bodyTreasury); 
+            emailer.send(appConfigProperties.getEmailFrom(), to, subject, bodyTreasury); 
         }
         log.info(" ==================== Type: {}, Body: {}", type, body);
 		String to = request.getNotificationEmail();
-		emailer.send(from, to, subject, body);
+		emailer.send(appConfigProperties.getEmailFrom(), to, subject, body);
 	}
 }

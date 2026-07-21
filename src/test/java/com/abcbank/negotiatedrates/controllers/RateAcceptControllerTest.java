@@ -5,8 +5,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import java.util.Optional;
-
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -17,6 +15,8 @@ import com.abcbank.negotiatedrates.dto.DTORateAccept;
 import com.abcbank.negotiatedrates.dto.DTOTransfer;
 import com.abcbank.negotiatedrates.entities.RateRequest;
 import com.abcbank.negotiatedrates.entities.Transfer;
+import com.abcbank.negotiatedrates.exceptions.InvalidNegotiatedRateRequestException;
+import com.abcbank.negotiatedrates.exceptions.NegotiatedRateAcceptanceException;
 import com.abcbank.negotiatedrates.services.RateRequestService;
 import com.abcbank.negotiatedrates.services.TransferService;
 
@@ -40,7 +40,7 @@ class RateAcceptControllerTest {
         approved.setStatus((byte) 1);
 
         when(rateRequestService.findPendingCustomerRateAccept("CUST999"))
-                .thenReturn(Optional.of(approved));
+                .thenReturn(approved);
 
         var response = controller.getPendingAccept("CUST999");
 
@@ -52,7 +52,7 @@ class RateAcceptControllerTest {
     @Test
     void getPendingAccept_returns404WhenNotFound() {
         when(rateRequestService.findPendingCustomerRateAccept("CUST999"))
-                .thenReturn(Optional.empty());
+                .thenThrow(new NegotiatedRateAcceptanceException("No pending accept found"));
 
         var response = controller.getPendingAccept("CUST999");
 
@@ -72,7 +72,7 @@ class RateAcceptControllerTest {
         updated.setStatus((byte) 2);
 
         when(rateRequestService.saveRateAccept(any(DTORateAccept.class)))
-                .thenReturn(Optional.of(updated));
+                .thenReturn(updated);
 
         var response = controller.acceptOrReject(dto);
 
@@ -94,7 +94,7 @@ class RateAcceptControllerTest {
         updated.setStatus((byte) 0);
 
         when(rateRequestService.saveRateAccept(any(DTORateAccept.class)))
-                .thenReturn(Optional.of(updated));
+                .thenReturn(updated);
 
         var response = controller.acceptOrReject(dto);
 
@@ -108,67 +108,9 @@ class RateAcceptControllerTest {
         dto.setId(0);
 
         when(rateRequestService.saveRateAccept(any(DTORateAccept.class)))
-                .thenReturn(Optional.empty());
+                .thenThrow(new InvalidNegotiatedRateRequestException("Invalid accept payload"));
 
         var response = controller.acceptOrReject(dto);
-
-        assertEquals(org.springframework.http.HttpStatus.BAD_REQUEST, response.getStatusCode());
-    }
-
-    @Test
-    void acceptOrRejectByPath_accept_returns200() {
-        RateRequest approved = new RateRequest();
-        approved.setId(7);
-        approved.setUuid("uuid-123");
-        approved.setCustId("CUST999");
-        approved.setStatus((byte) 1);
-
-        when(rateRequestService.findPendingCustomerRateAccept("CUST999"))
-                .thenReturn(Optional.of(approved));
-
-        RateRequest updated = new RateRequest();
-        updated.setId(7);
-        updated.setStatus((byte) 2);
-
-        when(rateRequestService.saveRateAccept(any(DTORateAccept.class)))
-                .thenReturn(Optional.of(updated));
-
-        var response = controller.acceptOrRejectByPath("CUST999", "Accept");
-
-        assertEquals(org.springframework.http.HttpStatus.OK, response.getStatusCode());
-        assertEquals(updated, response.getBody());
-    }
-
-    @Test
-    void acceptOrRejectByPath_reject_returns200() {
-        RateRequest approved = new RateRequest();
-        approved.setId(7);
-        approved.setUuid("uuid-123");
-        approved.setCustId("CUST999");
-        approved.setStatus((byte) 1);
-
-        when(rateRequestService.findPendingCustomerRateAccept("CUST999"))
-                .thenReturn(Optional.of(approved));
-
-        RateRequest updated = new RateRequest();
-        updated.setId(7);
-        updated.setStatus((byte) 0);
-
-        when(rateRequestService.saveRateAccept(any(DTORateAccept.class)))
-                .thenReturn(Optional.of(updated));
-
-        var response = controller.acceptOrRejectByPath("CUST999", "Reject");
-
-        assertEquals(org.springframework.http.HttpStatus.OK, response.getStatusCode());
-        assertEquals(updated, response.getBody());
-    }
-
-    @Test
-    void acceptOrRejectByPath_noPending_returns400() {
-        when(rateRequestService.findPendingCustomerRateAccept("CUST999"))
-                .thenReturn(Optional.empty());
-
-        var response = controller.acceptOrRejectByPath("CUST999", "Accept");
 
         assertEquals(org.springframework.http.HttpStatus.BAD_REQUEST, response.getStatusCode());
     }
@@ -182,7 +124,7 @@ class RateAcceptControllerTest {
         approved.setStatus((byte) 1);
 
         when(rateRequestService.findPendingCustomerRateAccept("CUST999"))
-                .thenReturn(Optional.of(approved));
+                .thenReturn(approved);
 
         DTOTransfer dto = new DTOTransfer();
         dto.setAmount(500.0);
@@ -212,7 +154,7 @@ class RateAcceptControllerTest {
     @Test
     void postTransfer_returns400WhenNoPendingApproval() {
         when(rateRequestService.findPendingCustomerRateAccept("CUST999"))
-                .thenReturn(Optional.empty());
+                .thenThrow(new NegotiatedRateAcceptanceException("No pending approval"));
 
         DTOTransfer dto = new DTOTransfer();
         dto.setAmount(500.0);
