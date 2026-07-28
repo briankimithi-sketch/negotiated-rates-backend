@@ -1,7 +1,6 @@
 package com.abcbank.negotiatedrates.config;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
 
 @ConfigurationProperties(prefix = "app.config.param")
 public class AppConfigProperties {

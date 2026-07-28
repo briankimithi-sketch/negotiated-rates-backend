@@ -30,9 +30,9 @@ public class RateRequestService {
         this.rateRequestRepo = rateRequestRepo;
     }
 
-    // =========================
-    // SAVE RATE REQUEST
-    // =========================
+    
+    
+    
     public RateRequest saveRateRequest(DTORateRequest dto) {
         RateRequest entity = prepareEntity(dto);
 
@@ -53,9 +53,9 @@ public class RateRequestService {
         }
     }
 
-    // =========================
-    // SAVE ACCEPT
-    // =========================
+ 
+    
+
     public RateRequest saveRateAccept(DTORateAccept dto) {
         if (dto.getId() == null || dto.getId() <= 0 || dto.getUuid() == null || dto.getAction() == null) {
             throw new InvalidNegotiatedRateRequestException("Invalid accept payload");
@@ -94,9 +94,9 @@ public class RateRequestService {
         }
     }
 
-    // =========================
-    // SAVE APPROVAL
-    // =========================
+    
+    
+    
     public RateRequest saveRateApproval(DTORateApproval dto) {
         if (dto.getId() == null || dto.getId() <= 0) {
             throw new InvalidNegotiatedRateRequestException("Invalid approval payload");
@@ -124,9 +124,9 @@ public class RateRequestService {
         }
     }
 
-    // =========================
-    // FIND PENDING ACCEPT
-    // =========================
+
+ 
+
     public RateRequest findPendingCustomerRateAccept(String custId) {
         return rateRequestRepo.findByCustIdAndStatus(custId, STATUS_APPROVED)
                 .stream()
@@ -135,9 +135,31 @@ public class RateRequestService {
                         "No pending accept found for customer " + custId));
     }
 
-    // =========================
-    // HELPER METHODS
-    // =========================
+    
+    
+
+    public void acceptRate(int id) {
+        RateRequest entity = rateRequestRepo.findById(id)
+                .orElseThrow(() -> new NegotiatedRateAcceptanceException("RateRequest not found"));
+
+        if (entity.getStatus() != STATUS_APPROVED) {
+            throw new NegotiatedRateAcceptanceException("RateRequest is not approved yet");
+        }
+
+        entity.setStatus(STATUS_ACCEPTED);
+        applyTimestamps(entity);
+
+        try {
+            rateRequestRepo.save(entity);
+        } catch (Exception e) {
+            log.error("Error accepting RateRequest", e);
+            throw new NegotiatedRateAcceptanceException("Database error while accepting RateRequest");
+        }
+    }
+
+
+    
+    
     private RateRequest prepareEntity(DTORateRequest dto) {
         if (dto.getId() != null && dto.getId() > 0) {
             RateRequest entity = rateRequestRepo.findById(dto.getId())

@@ -1,15 +1,19 @@
 package com.abcbank.negotiatedrates.controllers;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
 
 import com.abcbank.negotiatedrates.dto.DTORateAccept;
 import com.abcbank.negotiatedrates.dto.DTOTransfer;
@@ -19,21 +23,26 @@ import com.abcbank.negotiatedrates.exceptions.InvalidNegotiatedRateRequestExcept
 import com.abcbank.negotiatedrates.exceptions.NegotiatedRateAcceptanceException;
 import com.abcbank.negotiatedrates.services.RateRequestService;
 import com.abcbank.negotiatedrates.services.TransferService;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
-@ExtendWith(MockitoExtension.class)
+@WebMvcTest(RateAcceptController.class)
+@AutoConfigureMockMvc(addFilters = false)
 class RateAcceptControllerTest {
 
-    @Mock
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @MockBean
     private RateRequestService rateRequestService;
 
-    @Mock
+    @MockBean
     private TransferService transferService;
 
-    @InjectMocks
-    private RateAcceptController controller;
-
     @Test
-    void getPendingAccept_returns200WhenFound() {
+    void getPendingAccept_returns200WhenFound() throws Exception {
         RateRequest approved = new RateRequest();
         approved.setId(7);
         approved.setCustId("CUST999");
@@ -42,25 +51,30 @@ class RateAcceptControllerTest {
         when(rateRequestService.findPendingCustomerRateAccept("CUST999"))
                 .thenReturn(approved);
 
-        var response = controller.getPendingAccept("CUST999");
+        mockMvc.perform(get("/negotiated-rates/api/rate-accepting/CUST999"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(7))
+                .andExpect(jsonPath("$.custId").value("CUST999"))
+                .andExpect(jsonPath("$.status").value(1));
 
-        assertEquals(org.springframework.http.HttpStatus.OK, response.getStatusCode());
-        assertEquals(approved, response.getBody());
         verify(rateRequestService).findPendingCustomerRateAccept("CUST999");
     }
 
     @Test
-    void getPendingAccept_returns404WhenNotFound() {
+    void getPendingAccept_returns404WhenNotFound() throws Exception {
         when(rateRequestService.findPendingCustomerRateAccept("CUST999"))
                 .thenThrow(new NegotiatedRateAcceptanceException("No pending accept found"));
 
-        var response = controller.getPendingAccept("CUST999");
+        mockMvc.perform(get("/negotiated-rates/api/rate-accepting/CUST999"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("No pending accept found"))
+                .andExpect(jsonPath("$.details").value("Negotiated Rate Acceptance Error"));
 
-        assertEquals(org.springframework.http.HttpStatus.NOT_FOUND, response.getStatusCode());
+        verify(rateRequestService).findPendingCustomerRateAccept("CUST999");
     }
 
     @Test
-    void acceptOrReject_acceptAction_returns200() {
+    void acceptOrReject_acceptAction_returns200() throws Exception {
         DTORateAccept dto = new DTORateAccept();
         dto.setId(7);
         dto.setUuid("u");
@@ -74,15 +88,18 @@ class RateAcceptControllerTest {
         when(rateRequestService.saveRateAccept(any(DTORateAccept.class)))
                 .thenReturn(updated);
 
-        var response = controller.acceptOrReject(dto);
+        mockMvc.perform(post("/negotiated-rates/api/rate-accepting")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(dto)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(7))
+                .andExpect(jsonPath("$.status").value(2));
 
-        assertEquals(org.springframework.http.HttpStatus.OK, response.getStatusCode());
-        assertEquals(updated, response.getBody());
-        verify(rateRequestService).saveRateAccept(dto);
+        verify(rateRequestService).saveRateAccept(any(DTORateAccept.class));
     }
 
     @Test
-    void acceptOrReject_rejectAction_returns200() {
+    void acceptOrReject_rejectAction_returns200() throws Exception {
         DTORateAccept dto = new DTORateAccept();
         dto.setId(7);
         dto.setUuid("u");
@@ -96,27 +113,36 @@ class RateAcceptControllerTest {
         when(rateRequestService.saveRateAccept(any(DTORateAccept.class)))
                 .thenReturn(updated);
 
-        var response = controller.acceptOrReject(dto);
+        mockMvc.perform(post("/negotiated-rates/api/rate-accepting")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(dto)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(7))
+                .andExpect(jsonPath("$.status").value(0));
 
-        assertEquals(org.springframework.http.HttpStatus.OK, response.getStatusCode());
-        assertEquals(updated, response.getBody());
+        verify(rateRequestService).saveRateAccept(any(DTORateAccept.class));
     }
 
     @Test
-    void acceptOrReject_invalidInput_returns400() {
+    void acceptOrReject_invalidInput_returns400() throws Exception {
         DTORateAccept dto = new DTORateAccept();
         dto.setId(0);
 
         when(rateRequestService.saveRateAccept(any(DTORateAccept.class)))
                 .thenThrow(new InvalidNegotiatedRateRequestException("Invalid accept payload"));
 
-        var response = controller.acceptOrReject(dto);
+        mockMvc.perform(post("/negotiated-rates/api/rate-accepting")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(dto)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Invalid accept payload"))
+                .andExpect(jsonPath("$.details").value("Invalid Negotiated Rate Request"));
 
-        assertEquals(org.springframework.http.HttpStatus.BAD_REQUEST, response.getStatusCode());
+        verify(rateRequestService).saveRateAccept(any(DTORateAccept.class));
     }
 
     @Test
-    void postTransfer_returns200WhenSaved() {
+    void postTransfer_returns200WhenSaved() throws Exception {
         RateRequest approved = new RateRequest();
         approved.setId(7);
         approved.setUuid("uuid-123");
@@ -144,23 +170,32 @@ class RateAcceptControllerTest {
         when(transferService.saveTransfer(any(DTOTransfer.class)))
                 .thenReturn(saved);
 
-        var response = controller.postTransfer("CUST999", dto);
+        mockMvc.perform(post("/negotiated-rates/api/rate-accepting/CUST999/transfer")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(dto)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(99))
+                .andExpect(jsonPath("$.amount").value(500.0));
 
-        assertEquals(org.springframework.http.HttpStatus.OK, response.getStatusCode());
-        assertEquals(saved, response.getBody());
+        verify(rateRequestService).findPendingCustomerRateAccept("CUST999");
         verify(transferService).saveTransfer(any(DTOTransfer.class));
     }
 
     @Test
-    void postTransfer_returns400WhenNoPendingApproval() {
+    void postTransfer_returns404WhenNoPendingApproval() throws Exception {
         when(rateRequestService.findPendingCustomerRateAccept("CUST999"))
                 .thenThrow(new NegotiatedRateAcceptanceException("No pending approval"));
 
         DTOTransfer dto = new DTOTransfer();
         dto.setAmount(500.0);
 
-        var response = controller.postTransfer("CUST999", dto);
+        mockMvc.perform(post("/negotiated-rates/api/rate-accepting/CUST999/transfer")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(dto)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("No pending approval"))
+                .andExpect(jsonPath("$.details").value("Negotiated Rate Acceptance Error"));
 
-        assertEquals(org.springframework.http.HttpStatus.BAD_REQUEST, response.getStatusCode());
+        verify(rateRequestService).findPendingCustomerRateAccept("CUST999");
     }
 }

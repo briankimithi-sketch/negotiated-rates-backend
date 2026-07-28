@@ -1,7 +1,6 @@
+
 package com.abcbank.negotiatedrates.controllers;
 
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -36,10 +35,8 @@ class RateRequestControllerTest {
     @MockBean
     private RateRequestService rateRequestService;
 
-
     @Test
     void createRateRequest_returns200WhenSaved() throws Exception {
-
         DTORateRequest request = new DTORateRequest();
         request.setCustId("C1001");
         request.setSourceCurrency("KES");
@@ -50,38 +47,33 @@ class RateRequestControllerTest {
         response.setId(1);
         response.setCustId("C1001");
 
-        when(rateRequestService.saveRateRequest(any()))
+        org.mockito.Mockito.when(rateRequestService.saveRateRequest(org.mockito.ArgumentMatchers.any()))
                 .thenReturn(response);
 
         mockMvc.perform(post("/negotiated-rates/api/rate-requests")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.custId").value("C1001"));
+               .andExpect(status().isOk())
+               .andExpect(jsonPath("$.custId").value("C1001"));
     }
-
 
     @Test
     void createRateRequest_invalidPayload_returns400() throws Exception {
-
         DTORateRequest request = new DTORateRequest();
 
-        when(rateRequestService.saveRateRequest(any()))
+        org.mockito.Mockito.when(rateRequestService.saveRateRequest(org.mockito.ArgumentMatchers.any()))
                 .thenThrow(new InvalidNegotiatedRateRequestException("custId is required"));
 
         mockMvc.perform(post("/negotiated-rates/api/rate-requests")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("custId is required"))
-                .andExpect(jsonPath("$.details")
-                        .value("Invalid Negotiated Rate Request"));
+               .andExpect(status().isBadRequest())
+               .andExpect(jsonPath("$.message").value("custId is required"))
+               .andExpect(jsonPath("$.details").value("Invalid Negotiated Rate Request"));
     }
-
 
     @Test
     void approveRateRequest_returns200WhenSaved() throws Exception {
-
         DTORateApproval request = new DTORateApproval();
         request.setId(7);
         request.setUuid("uuid-123");
@@ -94,40 +86,35 @@ class RateRequestControllerTest {
         response.setId(7);
         response.setCustId("C1001");
 
-        when(rateRequestService.saveRateApproval(any()))
+        org.mockito.Mockito.when(rateRequestService.saveRateApproval(org.mockito.ArgumentMatchers.any()))
                 .thenReturn(response);
 
         mockMvc.perform(post("/negotiated-rates/api/rate-requests/approval")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(7));
+               .andExpect(status().isOk())
+               .andExpect(jsonPath("$.id").value(7));
     }
-
 
     @Test
     void approveRateRequest_notFound_returns409() throws Exception {
-
         DTORateApproval request = new DTORateApproval();
         request.setId(99);
         request.setUuid("wrong");
 
-        when(rateRequestService.saveRateApproval(any()))
+        org.mockito.Mockito.when(rateRequestService.saveRateApproval(org.mockito.ArgumentMatchers.any()))
                 .thenThrow(new NegotiatedRateGrantException("RateRequest not found"));
 
         mockMvc.perform(post("/negotiated-rates/api/rate-requests/approval")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.message").value("RateRequest not found"))
-                .andExpect(jsonPath("$.details")
-                        .value("Negotiated Rate Grant Error"));
+               .andExpect(status().isConflict())
+               .andExpect(jsonPath("$.message").value("RateRequest not found"))
+               .andExpect(jsonPath("$.details").value("Negotiated Rate Grant Error"));
     }
-
 
     @Test
     void acceptRateRequest_returns200WhenAccepted() throws Exception {
-
         DTORateAccept request = new DTORateAccept();
         request.setId(123);
         request.setUuid("abc-uuid");
@@ -137,36 +124,31 @@ class RateRequestControllerTest {
         response.setId(123);
         response.setStatus((byte) 2);
 
-        when(rateRequestService.saveRateAccept(any()))
+        org.mockito.Mockito.when(rateRequestService.saveRateAccept(org.mockito.ArgumentMatchers.any()))
                 .thenReturn(response);
 
         mockMvc.perform(post("/negotiated-rates/api/rate-requests/rate-accepting")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value(2));
+               .andExpect(status().isOk())
+               .andExpect(jsonPath("$.status").value(2));
     }
 
-
     @Test
-    void acceptRateRequest_expired_returns400() throws Exception {
-
+    void acceptRateRequest_expired_returns404() throws Exception {
         DTORateAccept request = new DTORateAccept();
         request.setId(123);
         request.setUuid("abc-uuid");
         request.setAction("ACCEPT");
 
-        when(rateRequestService.saveRateAccept(any()))
-                .thenThrow(new NegotiatedRateAcceptanceException(
-                        "Negotiated rate expired for ID 123"));
+        org.mockito.Mockito.when(rateRequestService.saveRateAccept(org.mockito.ArgumentMatchers.any()))
+                .thenThrow(new NegotiatedRateAcceptanceException("Negotiated rate expired for ID 123"));
 
         mockMvc.perform(post("/negotiated-rates/api/rate-requests/rate-accepting")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message")
-                        .value("Negotiated rate expired for ID 123"))
-                .andExpect(jsonPath("$.details")
-                        .value("Negotiated Rate Acceptance Error"));
+               .andExpect(status().isNotFound()) 
+               .andExpect(jsonPath("$.message").value("Negotiated rate expired for ID 123"))
+               .andExpect(jsonPath("$.details").value("Negotiated Rate Acceptance Error"));
     }
 }

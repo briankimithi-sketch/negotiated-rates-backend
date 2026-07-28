@@ -1,6 +1,5 @@
 package com.abcbank.negotiatedrates.exceptions;
 
-
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -31,7 +30,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleAcceptance(NegotiatedRateAcceptanceException ex) {
         return new ResponseEntity<>(
             new ErrorResponse(LocalDateTime.now(), ex.getMessage(), "Negotiated Rate Acceptance Error"),
-            HttpStatus.BAD_REQUEST
+            HttpStatus.NOT_FOUND
         );
     }
 
@@ -40,6 +39,14 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(
             new ErrorResponse(LocalDateTime.now(), ex.getMessage(), "Negotiated Rate Transfer Error"),
             HttpStatus.INTERNAL_SERVER_ERROR
+        );
+    }
+
+    @ExceptionHandler(NegotiatedRatesException.class)
+    public ResponseEntity<ErrorResponse> handleGenericNegotiatedRate(NegotiatedRatesException ex) {
+        return new ResponseEntity<>(
+            new ErrorResponse(LocalDateTime.now(), ex.getMessage(), "Negotiated Rates Error"),
+            HttpStatus.BAD_REQUEST
         );
     }
 }
